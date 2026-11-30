@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Clock, MapPin, MessageCircle, Phone, Send, ShoppingBag } from 'lucide-react';
 import { useSettings } from '@/hooks/useSiteData';
 import { useReveal } from '@/hooks/useReveal';
-import { whatsappLink } from '@/lib/supabase';
+import { supabase, whatsappLink } from '@/lib/supabase';
 
 const MAPS_QUERY = encodeURIComponent('Kalathode, Thrissur, Kerala, India');
 
@@ -13,13 +13,17 @@ export default function Contact() {
   const [form, setForm] = useState({ name: '', message: '' });
   const [sent, setSent] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = form.name.trim();
+    const trimmedMessage = form.message.trim();
+    if (!trimmedName || !trimmedMessage) return;
     if (trimmedName) localStorage.setItem('ek-customer-name', trimmedName);
-    const text = `Hello ELIXIR KEFI! This is an order enquiry.\n\n• Name: ${trimmedName}\n\n• Message: ${form.message.trim()}`;
+    await supabase.from('enquiries').insert({ name: trimmedName, message: trimmedMessage });
+    const text = `Hello ELIXIR KEFI! This is an order enquiry.\n\n• Name: ${trimmedName}\n\n• Message: ${trimmedMessage}`;
     window.open(whatsappLink(settings.whatsapp_number || '', text), '_blank');
     setSent(true);
+    setForm({ name: '', message: '' });
   };
 
   return (
@@ -112,8 +116,8 @@ export default function Contact() {
                 Send an Enquiry
               </h2>
               <p className="mt-2 text-sm text-cocoa-800/60">
-                Fill this in and we will open WhatsApp with your message ready to send — no details
-                are stored on this website.
+                Fill this in and we will open WhatsApp with your message ready to send. A copy is
+                saved so we never miss your enquiry.
               </p>
               <form onSubmit={submit} className="mt-6 space-y-4">
                 <input

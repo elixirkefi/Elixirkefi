@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Clock, CupSoda, Gift, Grape, IceCream2, Instagram, Mail, MapPin, Phone } from 'lucide-react';
-import { CATEGORIES, whatsappLink, type SiteSettings } from '@/lib/supabase';
+import { FALLBACK_CATEGORIES, whatsappLink, type SiteSettings } from '@/lib/supabase';
 
 export function WhatsAppFloat({ settings }: { settings: SiteSettings }) {
   if (!settings.whatsapp_number) return null;
@@ -69,7 +69,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">Explore</p>
             <ul className="mt-4 space-y-2 text-sm">
-              {CATEGORIES.map((c) => (
+              {FALLBACK_CATEGORIES.map((c) => (
                 <li key={c.key}>
                   <Link
                     to={`/products?category=${c.key}`}

@@ -1,8 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ImagePlus, Loader2, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
-import { CATEGORIES, categoryLabel, supabase, type Banner, type Product, type SiteSettings } from '@/lib/supabase';
+import { Check, ImagePlus, Inbox, Loader2, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import {
+  FALLBACK_CATEGORIES,
+  categoryLabel,
+  supabase,
+  type Banner,
+  type Category,
+  type Enquiry,
+  type Product,
+  type SiteSettings,
+  type Testimonial,
+} from '@/lib/supabase';
 
-type Tab = 'products' | 'banners' | 'settings';
+type Tab = 'products' | 'banners' | 'testimonials' | 'enquiries' | 'categories' | 'settings';
+
+type TestimonialDraft = {
+  id: string | null;
+  name: string;
+  text: string;
+  sort_order: number;
+};
+
+type CategoryDraft = {
+  id: string | null;
+  key: string;
+  label: string;
+  blurb: string;
+  sort_order: number;
+};
+
+const emptyTestimonialDraft = (): TestimonialDraft => ({ id: null, name: '', text: '', sort_order: 0 });
+const emptyCategoryDraft = (): CategoryDraft => ({ id: null, key: '', label: '', blurb: '', sort_order: 0 });
 
 type Draft = {
   id: string | null;
@@ -50,6 +78,9 @@ export default function Admin({
   productsLoading,
   productsError,
   banners,
+  testimonials,
+  enquiries,
+  categories,
   settings,
   reload,
 }: {
@@ -57,11 +88,16 @@ export default function Admin({
   productsLoading: boolean;
   productsError: string | null;
   banners: Banner[];
+  testimonials: Testimonial[];
+  enquiries: Enquiry[];
+  categories: Category[];
   settings: SiteSettings;
   reload: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('products');
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [tDraft, setTDraft] = useState<TestimonialDraft | null>(null);
+  const [cDraft, setCDraft] = useState<CategoryDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [settingsForm, setSettingsForm] = useState(settings);
@@ -162,6 +198,78 @@ export default function Admin({
     reload();
   };
 
+  const saveTestimonial = async () => {
+    if (!tDraft || !tDraft.name.trim() || !tDraft.text.trim()) return;
+    setSaving(true);
+    const row = {
+      name: tDraft.name.trim(),
+      text: tDraft.text.trim(),
+      sort_order: tDraft.sort_order,
+      is_active: true,
+    };
+    const { error } = tDraft.id
+      ? await supabase.from('testimonials').update(row).eq('id', tDraft.id)
+      : await supabase.from('testimonials').insert(row);
+    setSaving(false);
+    if (error) {
+      flash('Could not save the testimonial. Please try again.');
+      return;
+    }
+    setTDraft(null);
+    reload();
+    flash(tDraft.id ? 'Testimonial updated.' : 'Testimonial added.');
+  };
+
+  const toggleTestimonial = async (t: Testimonial) => {
+    await supabase.from('testimonials').update({ is_active: !t.is_active }).eq('id', t.id);
+    reload();
+  };
+
+  const deleteTestimonial = async (t: Testimonial) => {
+    if (!window.confirm(`Remove the testimonial from ${t.name}?`)) return;
+    await supabase.from('testimonials').delete().eq('id', t.id);
+    reload();
+  };
+
+  const saveCategory = async () => {
+    if (!cDraft || !cDraft.label.trim() || !cDraft.key.trim()) return;
+    setSaving(true);
+    const row = {
+      key: cDraft.key.trim().toLowerCase().replace(/\s+/g, '_'),
+      label: cDraft.label.trim(),
+      blurb: cDraft.blurb.trim() || null,
+      sort_order: cDraft.sort_order,
+    };
+    const { error } = cDraft.id
+      ? await supabase.from('categories').update(row).eq('id', cDraft.id)
+      : await supabase.from('categories').insert(row);
+    setSaving(false);
+    if (error) {
+      flash('Could not save the category — the identifier may already be in use.');
+      return;
+    }
+    setCDraft(null);
+    reload();
+    flash(cDraft.id ? 'Category updated.' : 'Category added.');
+  };
+
+  const deleteCategory = async (c: Category) => {
+    const inUse = products.some((p) => p.category === c.key);
+    if (inUse) {
+      flash(`"${c.label}" is used by products and cannot be removed. Move them first.`);
+      return;
+    }
+    if (!window.confirm(`Remove the "${c.label}" category?`)) return;
+    await supabase.from('categories').delete().eq('id', c.id);
+    reload();
+  };
+
+  const deleteEnquiry = async (enq: Enquiry) => {
+    if (!window.confirm(`Delete the enquiry from ${enq.name}?`)) return;
+    await supabase.from('enquiries').delete().eq('id', enq.id);
+    reload();
+  };
+
   return (
     <div className="min-h-screen bg-cream-100 pb-24 pt-28">
       <div className="mx-auto max-w-6xl px-5 lg:px-8">
@@ -185,21 +293,27 @@ export default function Admin({
           </p>
         )}
 
-        <div className="mt-8 flex gap-2">
-          {(['products', 'banners', 'settings'] as Tab[]).map((t) => (
+        <div className="mt-8 flex flex-wrap gap-2">
+          {(['products', 'banners', 'testimonials', 'enquiries', 'categories', 'settings'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => {
                 setTab(t);
                 setDraft(null);
+                setTDraft(null);
+                setCDraft(null);
               }}
-              className={`rounded-full px-5 py-2.5 text-sm font-medium capitalize transition-colors ${
+              className={`rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
                 tab === t
                   ? 'bg-cocoa-800 text-cream-100 shadow'
                   : 'bg-white text-cocoa-800/60 ring-1 ring-cocoa-800/10 hover:text-cocoa-800'
               }`}
             >
-              {t === 'banners' ? 'Promo banners' : t}
+              {t === 'banners'
+                ? 'Promo banners'
+                : t === 'enquiries'
+                  ? `Enquiries (${enquiries.length})`
+                  : t.charAt(0).toUpperCase() + t.slice(1)}
             </button>
           ))}
         </div>
@@ -237,7 +351,7 @@ export default function Admin({
                       value={draft.category}
                       onChange={(e) => setDraft({ ...draft, category: e.target.value })}
                     >
-                      {CATEGORIES.map((c) => (
+                      {FALLBACK_CATEGORIES.map((c) => (
                         <option key={c.key} value={c.key}>
                           {c.label}
                         </option>
