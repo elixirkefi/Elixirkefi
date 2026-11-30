@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import ProductCard from '@/components/ProductCard';
-import { useProducts, useSettings } from '@/hooks/useSiteData';
+import { useProducts, useCategories, useSettings } from '@/hooks/useSiteData';
 import { useReveal } from '@/hooks/useReveal';
-import { CATEGORIES } from '@/lib/supabase';
-import type { SiteSettings } from '@/lib/supabase';
+import { FALLBACK_CATEGORIES, type Category, type SiteSettings } from '@/lib/supabase';
 
 export default function Products({ settings }: { settings: SiteSettings }) {
   const { products, loading, error } = useProducts();
+  const dbCats = useCategories();
+  const CATEGORIES = dbCats.length > 0 ? dbCats : FALLBACK_CATEGORIES;
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [showUnavailable, setShowUnavailable] = useState(false);
@@ -38,7 +39,7 @@ export default function Products({ settings }: { settings: SiteSettings }) {
       ...c,
       items: map.get(c.key)!,
     }));
-  }, [filtered]);
+  }, [filtered, CATEGORIES]);
 
   return (
     <div className="min-h-screen pt-28">

@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DEFAULT_SETTINGS, supabase, type Banner, type Product, type SiteSettings } from '@/lib/supabase';
+import {
+  DEFAULT_SETTINGS,
+  supabase,
+  type Banner,
+  type Category,
+  type Enquiry,
+  type Product,
+  type SiteSettings,
+  type Testimonial,
+} from '@/lib/supabase';
 
 export function useProducts() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -60,4 +69,33 @@ export function useActiveBanners() {
   }, []);
 
   return banners;
+}
+
+export function useCategories() {
+  const [categories, setCategories] = useState<Category[]>([]);
+
+  useEffect(() => {
+    supabase
+      .from('categories')
+      .select('*')
+      .order('sort_order')
+      .then(({ data }) => setCategories(data ?? []));
+  }, []);
+
+  return categories;
+}
+
+export function useActiveTestimonials() {
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+
+  useEffect(() => {
+    supabase
+      .from('testimonials')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order')
+      .then(({ data }) => setTestimonials(data ?? []));
+  }, []);
+
+  return testimonials;
 }

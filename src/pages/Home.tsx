@@ -1,9 +1,15 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Award, Clock, IceCream2, MapPin, Quote, Sparkles, Star } from 'lucide-react';
 import ProductCard from '@/components/ProductCard';
-import { useActiveBanners, useProducts, useSettings } from '@/hooks/useSiteData';
+import {
+  useActiveBanners,
+  useActiveTestimonials,
+  useCategories,
+  useProducts,
+  useSettings,
+} from '@/hooks/useSiteData';
 import { useReveal } from '@/hooks/useReveal';
-import { CATEGORIES, type Product, type SiteSettings } from '@/lib/supabase';
+import { FALLBACK_CATEGORIES, type Product, type SiteSettings } from '@/lib/supabase';
 
 const categoryIcons: Record<string, typeof IceCream2> = {
   ice_cream: IceCream2,
@@ -19,7 +25,7 @@ const categoryAccents: Record<string, { icon: string; blob: string }> = {
   drinks: { icon: 'text-mint-400', blob: 'bg-mint-400/20' },
 };
 
-const testimonials = [
+const fallbackTestimonials = [
   {
     name: 'Anjali R.',
     text: 'The best dessert spot in Thrissur! The imported chocolates and the family packs of ice cream are always fresh and delicious.',
@@ -49,10 +55,9 @@ function BannerMarquee({ messages }: { messages: string[] }) {
   );
 }
 
-function CategoryTile({ categoryKey, index }: { categoryKey: string; index: number }) {
-  const cat = CATEGORIES.find((c) => c.key === categoryKey)!;
-  const Icon = categoryIcons[categoryKey] ?? IceCream2;
-  const accent = categoryAccents[categoryKey] ?? { icon: 'text-gold-400', blob: 'bg-gold-500/10' };
+function CategoryTile({ cat, index }: { cat: { key: string; label: string; blurb: string | null }; index: number }) {
+  const Icon = categoryIcons[cat.key] ?? IceCream2;
+  const accent = categoryAccents[cat.key] ?? { icon: 'text-gold-400', blob: 'bg-gold-500/10' };
   return (
     <Link
       to={`/products?category=${cat.key}`}
@@ -72,7 +77,12 @@ function CategoryTile({ categoryKey, index }: { categoryKey: string; index: numb
 export default function Home({ settings }: { settings: SiteSettings }) {
   const { products, loading, error } = useProducts();
   const banners = useActiveBanners();
-  useReveal([products.length]);
+  const dbCats = useCategories();
+  const dbTestimonials = useActiveTestimonials();
+  useReveal([products.length, dbCats.length, dbTestimonials.length]);
+
+  const CATEGORIES = dbCats.length > 0 ? dbCats : FALLBACK_CATEGORIES;
+  const testimonials = dbTestimonials.length > 0 ? dbTestimonials : fallbackTestimonials;
 
   const featured = products.filter((p) => p.is_featured && p.is_available).slice(0, 4);
   const available = products.filter((p) => p.is_available);
@@ -160,7 +170,7 @@ export default function Home({ settings }: { settings: SiteSettings }) {
         </div>
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {CATEGORIES.map((c, i) => (
-            <CategoryTile key={c.key} categoryKey={c.key} index={i} />
+            <CategoryTile key={c.key} cat={c} index={i} />
           ))}
         </div>
       </section>
